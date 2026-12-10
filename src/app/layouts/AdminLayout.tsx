@@ -61,7 +61,9 @@ export const AdminLayout: React.FC = () => {
       robotsMeta.setAttribute('content', 'noindex, nofollow');
     }
 
-    fetch(apiUrl('/api/health'))
+    const healthController = new AbortController();
+    const healthTimer = window.setTimeout(() => healthController.abort(), 3500);
+    fetch(apiUrl('/api/health'), { signal: healthController.signal })
       .then(async (res) => {
         if (!active) return;
         const contentType = res.headers.get('content-type') || '';
@@ -70,33 +72,63 @@ export const AdminLayout: React.FC = () => {
       .catch(() => {
         if (!active) return;
         setStaticMode(true);
+      })
+      .finally(() => {
+        window.clearTimeout(healthTimer);
       });
 
-    const unsubscribe = onIdTokenChanged(adminAuth, async (user) => {
-      if (!active) return;
-      if (isPasswordAuthenticatedUser(user) && user) {
-        try {
-          const token = await user.getIdToken();
+    const authFallbackTimer = window.setTimeout(() => {
+      if (active) {
+        setCheckingSession(false);
+      }
+    }, 3500);
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = onIdTokenChanged(
+        adminAuth,
+        async (user) => {
+          window.clearTimeout(authFallbackTimer);
           if (!active) return;
-          setAdminToken(token);
-          setAdminUsername(formatAdminDisplayName(user));
-          setAuthenticated(true);
-        } catch {
+          if (isPasswordAuthenticatedUser(user) && user) {
+            try {
+              const token = await user.getIdToken();
+              if (!active) return;
+              setAdminToken(token);
+              setAdminUsername(formatAdminDisplayName(user));
+              setAuthenticated(true);
+            } catch {
+              if (!active) return;
+              setAdminToken('');
+              setAdminUsername('');
+              setAuthenticated(false);
+            }
+          } else {
+            setAdminToken('');
+            setAdminUsername('');
+            setAuthenticated(false);
+          }
+          setCheckingSession(false);
+        },
+        () => {
+          window.clearTimeout(authFallbackTimer);
           if (!active) return;
           setAdminToken('');
           setAdminUsername('');
           setAuthenticated(false);
+          setCheckingSession(false);
         }
-      } else {
-        setAdminToken('');
-        setAdminUsername('');
-        setAuthenticated(false);
-      }
+      );
+    } catch {
+      window.clearTimeout(authFallbackTimer);
       setCheckingSession(false);
-    });
+    }
 
     return () => {
       active = false;
+      window.clearTimeout(healthTimer);
+      window.clearTimeout(authFallbackTimer);
+      healthController.abort();
       unsubscribe();
     };
   }, []);

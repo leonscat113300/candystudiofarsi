@@ -23,7 +23,10 @@ interface ServerStoreData {
   messages: InboxMessage[];
 }
 
-const PORT = 3000;
+const PORT =
+  process.env.NODE_ENV === 'production'
+    ? Number(process.env.PORT) || 3000
+    : 3000;
 const STUDIO_MAILBOX = 'support@candygame.bond';
 const GOOGLE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -664,6 +667,14 @@ async function startServer(): Promise<void> {
     app.get('*', (req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ error: 'API route not found' });
+        return;
+      }
+      if (path.extname(req.path)) {
+        res.status(404).end();
+        return;
+      }
+      if (req.path !== '/') {
+        res.redirect(302, `/#${req.originalUrl}`);
         return;
       }
       res.sendFile(path.resolve(distDir, 'index.html'));

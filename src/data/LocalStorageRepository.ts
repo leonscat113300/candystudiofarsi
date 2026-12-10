@@ -132,22 +132,38 @@ export class LocalStorageRepository implements ContentRepository {
       }
 
       const games = Array.isArray(parsed.games)
-        ? parsed.games.map((g) => {
-            const isLegacyIcon = !g.icon || g.icon.startsWith('/src/assets/images/');
-            const fallbackGame = defaults.games.find(
-              (d) => d.id === g.id || d.slug === g.slug
-            );
-            const icon = isLegacyIcon
-              ? fallbackGame?.icon || g.icon
-              : normalizeAssetUrl(g.icon);
-            return {
-              ...g,
-              icon,
-              featuredImage: g.featuredImage
-                ? normalizeAssetUrl(g.featuredImage)
-                : g.featuredImage,
-            };
-          })
+        ? parsed.games
+            .filter((g): g is Game => Boolean(g && typeof g === 'object'))
+            .map((g) => {
+              const isLegacyIcon = !g.icon || g.icon.startsWith('/src/assets/images/');
+              const fallbackGame = defaults.games.find(
+                (d) => d.id === g.id || d.slug === g.slug
+              );
+              const icon = isLegacyIcon
+                ? fallbackGame?.icon || g.icon || ''
+                : normalizeAssetUrl(g.icon);
+              return {
+                ...(fallbackGame || {}),
+                ...g,
+                platform: Array.isArray(g.platform)
+                  ? g.platform
+                  : fallbackGame?.platform || ['اندروید'],
+                features: Array.isArray(g.features)
+                  ? g.features
+                  : fallbackGame?.features || [],
+                screenshots: Array.isArray(g.screenshots)
+                  ? g.screenshots
+                  : fallbackGame?.screenshots || [],
+                seo: {
+                  ...(fallbackGame?.seo || { title: g.name || '', description: g.shortDescription || '' }),
+                  ...(g.seo && typeof g.seo === 'object' ? g.seo : {}),
+                },
+                icon,
+                featuredImage: g.featuredImage
+                  ? normalizeAssetUrl(g.featuredImage)
+                  : g.featuredImage,
+              };
+            })
         : defaults.games;
 
       const parsedLogo =
@@ -243,6 +259,9 @@ export class LocalStorageRepository implements ContentRepository {
           ? {
               ...defaults.contact,
               ...parsed.contact,
+              socialLinks: Array.isArray(parsed.contact.socialLinks)
+                ? parsed.contact.socialLinks
+                : defaults.contact.socialLinks,
               email:
                 !parsed.contact.email || parsed.contact.email === 'candyteam@info.com'
                   ? defaults.contact.email
@@ -277,6 +296,30 @@ export class LocalStorageRepository implements ContentRepository {
         };
       }
 
+      const normalizedNavigation =
+        parsed.navigation && typeof parsed.navigation === 'object'
+          ? {
+              ...defaults.navigation,
+              ...parsed.navigation,
+              headerItems: Array.isArray(parsed.navigation.headerItems)
+                ? parsed.navigation.headerItems
+                : defaults.navigation.headerItems,
+              footer:
+                parsed.navigation.footer && typeof parsed.navigation.footer === 'object'
+                  ? {
+                      ...defaults.navigation.footer,
+                      ...parsed.navigation.footer,
+                      columns: Array.isArray(parsed.navigation.footer.columns)
+                        ? parsed.navigation.footer.columns.map((col) => ({
+                            ...col,
+                            links: Array.isArray(col.links) ? col.links : [],
+                          }))
+                        : defaults.navigation.footer.columns,
+                    }
+                  : defaults.navigation.footer,
+            }
+          : defaults.navigation;
+
       return {
         games,
         categories: Array.isArray(parsed.categories)
@@ -285,10 +328,7 @@ export class LocalStorageRepository implements ContentRepository {
         pages: normalizedPages,
         studio,
         contact: normalizedContact,
-        navigation:
-          parsed.navigation && typeof parsed.navigation === 'object'
-            ? { ...defaults.navigation, ...parsed.navigation }
-            : defaults.navigation,
+        navigation: normalizedNavigation,
         seo:
           parsed.seo && typeof parsed.seo === 'object'
             ? {
