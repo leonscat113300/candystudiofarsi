@@ -1,0 +1,8 @@
+{
+  "name": " CandyTeam Persian Site2",
+  "description": "A localized, Persian-language version of the CandyTeam website extracted directly from the provided GitHub source files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
