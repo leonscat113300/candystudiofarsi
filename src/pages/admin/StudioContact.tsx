@@ -28,10 +28,11 @@ import {
   fetchGmailInboxDirect,
   getGmailAccessToken,
   initGmailAuth,
+  isNetworkOrBlockedAuthError,
   signInWithGmail,
 } from '../../services/gmailAuth';
 import { ContactInfo, ContactSubmission, StudioInfo } from '../../types/content';
-import { API_BASE, apiUrl } from '../../utils/api';
+import { API_BASE, apiUrl, fetchWithTimeout } from '../../utils/api';
 
 type StudioTab = 'studio' | 'contact' | 'inbox';
 
@@ -99,10 +100,14 @@ export const StudioContact: React.FC = () => {
     }
     setLoadingInbox(true);
     try {
-      const response = await fetch(apiUrl('/api/inbox'), {
-        credentials: API_BASE ? 'omit' : 'same-origin',
-        headers: buildAuthHeaders(false),
-      });
+      const response = await fetchWithTimeout(
+        apiUrl('/api/inbox'),
+        {
+          credentials: API_BASE ? 'omit' : 'same-origin',
+          headers: buildAuthHeaders(false),
+        },
+        6000
+      );
       if (!response.ok) return;
       const data = (await response.json()) as {
         mailbox?: string;
@@ -156,11 +161,15 @@ export const StudioContact: React.FC = () => {
 
         const headers = buildAuthHeaders(true);
         headers['x-gmail-token'] = accessToken;
-        const response = await fetch(apiUrl('/api/gmail/sync'), {
-          method: 'POST',
-          credentials: API_BASE ? 'omit' : 'same-origin',
-          headers,
-        });
+        const response = await fetchWithTimeout(
+          apiUrl('/api/gmail/sync'),
+          {
+            method: 'POST',
+            credentials: API_BASE ? 'omit' : 'same-origin',
+            headers,
+          },
+          10000
+        );
         const payload = (await response.json().catch(() => ({}))) as {
           ok?: boolean;
           connectedEmail?: string;
@@ -206,11 +215,17 @@ export const StudioContact: React.FC = () => {
           setNeedsGmailAuth(true);
         }
         if (!silent) {
-          setGmailError(
-            err instanceof Error && err.message
-              ? err.message
-              : 'خطای شبکه هنگام همگام‌سازی صندوق جیمیل.'
-          );
+          if (isNetworkOrBlockedAuthError(err)) {
+            setGmailError(
+              'ارتباط با جیمیل برقرار نشد. سرویس‌های گوگل روی آی‌پی ایران محدود هستند؛ در صورت استفاده از آی‌پی ایران، فیلترشکن را فعال کنید.'
+            );
+          } else {
+            setGmailError(
+              err instanceof Error && err.message
+                ? err.message
+                : 'خطای شبکه هنگام همگام‌سازی صندوق جیمیل.'
+            );
+          }
         }
       } finally {
         setSyncingGmail(false);
@@ -297,17 +312,27 @@ export const StudioContact: React.FC = () => {
       setToast('پیام به عنوان بررسی‌شده علامت‌گذاری شد.');
       return;
     }
-    const response = await fetch(apiUrl(`/api/inbox/${encodeURIComponent(id)}`), {
-      method: 'PATCH',
-      credentials: API_BASE ? 'omit' : 'same-origin',
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify({ status: 'reviewed' }),
-    });
-    if (response.ok) {
-      setInboxMessages((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, status: 'reviewed' } : m))
+    try {
+      const response = await fetchWithTimeout(
+        apiUrl(`/api/inbox/${encodeURIComponent(id)}`),
+        {
+          method: 'PATCH',
+          credentials: API_BASE ? 'omit' : 'same-origin',
+          headers: buildAuthHeaders(true),
+          body: JSON.stringify({ status: 'reviewed' }),
+        },
+        6000
       );
-      setToast('پیام به عنوان بررسی‌شده علامت‌گذاری شد.');
+      if (response.ok) {
+        setInboxMessages((prev) =>
+          prev.map((m) => (m.id === id ? { ...m, status: 'reviewed' } : m))
+        );
+        setToast('پیام به عنوان بررسی‌شده علامت‌گذاری شد.');
+      } else {
+        setToast('به‌روزرسانی وضعیت پیام ناموفق بود.');
+      }
+    } catch {
+      setToast('خطا در ارتباط با سرور هنگام به‌روزرسانی پیام.');
     }
   };
 
@@ -318,14 +343,24 @@ export const StudioContact: React.FC = () => {
       setToast('پیام حذف شد.');
       return;
     }
-    const response = await fetch(apiUrl(`/api/inbox/${encodeURIComponent(id)}`), {
-      method: 'DELETE',
-      credentials: API_BASE ? 'omit' : 'same-origin',
-      headers: buildAuthHeaders(false),
-    });
-    if (response.ok) {
-      setInboxMessages((prev) => prev.filter((m) => m.id !== id));
-      setToast('پیام حذف شد.');
+    try {
+      const response = await fetchWithTimeout(
+        apiUrl(`/api/inbox/${encodeURIComponent(id)}`),
+        {
+          method: 'DELETE',
+          credentials: API_BASE ? 'omit' : 'same-origin',
+          headers: buildAuthHeaders(false),
+        },
+        6000
+      );
+      if (response.ok) {
+        setInboxMessages((prev) => prev.filter((m) => m.id !== id));
+        setToast('پیام حذف شد.');
+      } else {
+        setToast('حذف پیام ناموفق بود.');
+      }
+    } catch {
+      setToast('خطا در ارتباط با سرور هنگام حذف پیام.');
     }
   };
 
@@ -338,18 +373,33 @@ export const StudioContact: React.FC = () => {
       setNeedsGmailAuth(false);
       await syncGmailInbox(accessToken, false);
     } catch (err) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'ورود با گوگل لغو شد یا با خطا مواجه گردید.';
-      setGmailError(msg);
+      const code = (err as { code?: string })?.code;
+      if (isNetworkOrBlockedAuthError(err)) {
+        setGmailError(
+          'اتصال به احراز هویت گوگل/جیمیل برقرار نشد. روی آی‌پی ایران برای اتصال جیمیل نیاز به فیلترشکن (VPN) دارید.'
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setGmailError('پنجره ورود گوگل توسط مرورگر مسدود شد. لطفاً اجازه باز شدن پنجره (Pop-up) را بدهید.');
+      } else if (code === 'auth/popup-closed-by-user') {
+        setGmailError('پنجره ورود گوگل پیش از تکمیل اتصال بسته شد.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setGmailError(
+          `دامنه ${window.location.hostname} در بخش Authorized domains فایربیس مجاز نیست.`
+        );
+      } else {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'ورود با گوگل لغو شد یا با خطا مواجه گردید.';
+        setGmailError(msg);
+      }
     } finally {
       setConnectingGmail(false);
     }
   };
 
   const handleDisconnectGmail = async () => {
-    await disconnectGmail();
+    await disconnectGmail().catch(() => {});
     setGmailUser(null);
     setNeedsGmailAuth(true);
     setLastGmailSync(null);
@@ -361,24 +411,32 @@ export const StudioContact: React.FC = () => {
     if (!testFrom.trim() || !testBody.trim()) return;
     setSendingTest(true);
     try {
-      const response = await fetch(apiUrl('/api/inbound-email'), {
-        method: 'POST',
-        credentials: API_BASE ? 'omit' : 'same-origin',
-        headers: buildAuthHeaders(true),
-        body: JSON.stringify({
-          from: testFrom.trim(),
-          to: mailboxAddress,
-          subject: testSubject.trim() || 'ایمیل آزمایشی ورودی',
-          text: testBody.trim(),
-        }),
-      });
+      const response = await fetchWithTimeout(
+        apiUrl('/api/inbound-email'),
+        {
+          method: 'POST',
+          credentials: API_BASE ? 'omit' : 'same-origin',
+          headers: buildAuthHeaders(true),
+          body: JSON.stringify({
+            from: testFrom.trim(),
+            to: mailboxAddress,
+            subject: testSubject.trim() || 'ایمیل آزمایشی ورودی',
+            text: testBody.trim(),
+          }),
+        },
+        6000
+      );
       if (response.ok) {
         setTestFrom('');
         setTestSubject('');
         setTestBody('');
         await loadInbox();
         setToast('ایمیل آزمایشی به صندوق ورودی استودیو تحویل داده شد.');
+      } else {
+        setToast('ارسال ایمیل آزمایشی ناموفق بود.');
       }
+    } catch {
+      setToast('خطا در ارتباط با سرور هنگام ارسال ایمیل آزمایشی.');
     } finally {
       setSendingTest(false);
     }

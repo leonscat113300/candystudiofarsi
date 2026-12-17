@@ -14,7 +14,7 @@ import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useContent } from '../../hooks/useContent';
 import { ContactSubmission } from '../../types/content';
-import { API_BASE, apiUrl } from '../../utils/api';
+import { API_BASE, apiUrl, fetchWithTimeout } from '../../utils/api';
 
 export const Dashboard: React.FC = () => {
   const { adminToken, authenticated, staticMode, setHeaderMeta } =
@@ -43,10 +43,16 @@ export const Dashboard: React.FC = () => {
     if (adminToken) {
       headers.Authorization = `Bearer ${adminToken}`;
     }
-    fetch(apiUrl('/api/inbox'), {
-      credentials: API_BASE ? 'omit' : 'same-origin',
-      headers,
-    })
+    const controller = new AbortController();
+    fetchWithTimeout(
+      apiUrl('/api/inbox'),
+      {
+        credentials: API_BASE ? 'omit' : 'same-origin',
+        headers,
+        signal: controller.signal,
+      },
+      6000
+    )
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { messages?: ContactSubmission[] } | null) => {
         if (active && data && Array.isArray(data.messages)) {
@@ -58,6 +64,7 @@ export const Dashboard: React.FC = () => {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [adminToken, authenticated, staticMode]);
 

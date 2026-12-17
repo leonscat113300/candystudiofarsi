@@ -94,7 +94,9 @@ async function getFirebasePublicCerts(): Promise<Record<string, string>> {
   if (Date.now() < cachedCertsExpiresAt && Object.keys(cachedCerts).length > 0) {
     return cachedCerts;
   }
-  const res = await fetch(GOOGLE_CERTS_URL);
+  const res = await fetch(GOOGLE_CERTS_URL, {
+    signal: AbortSignal.timeout(6000),
+  });
   if (!res.ok) {
     throw new Error('Unable to fetch Firebase verification certificates');
   }
@@ -523,6 +525,7 @@ async function startServer(): Promise<void> {
         'https://gmail.googleapis.com/gmail/v1/users/me/profile',
         {
           headers: { Authorization: `Bearer ${gmailToken}` },
+          signal: AbortSignal.timeout(8000),
         }
       );
 
@@ -543,6 +546,7 @@ async function startServer(): Promise<void> {
         'https://gmail.googleapis.com/gmail/v1/users/me/messages?q=in:inbox&maxResults=20',
         {
           headers: { Authorization: `Bearer ${gmailToken}` },
+          signal: AbortSignal.timeout(8000),
         }
       );
 
@@ -577,6 +581,7 @@ async function startServer(): Promise<void> {
           )}?format=full`,
           {
             headers: { Authorization: `Bearer ${gmailToken}` },
+            signal: AbortSignal.timeout(8000),
           }
         );
 

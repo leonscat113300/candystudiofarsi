@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { FormInput } from '../../components/ui/FormInput';
 import { FormTextarea } from '../../components/ui/FormTextarea';
 import { useContent } from '../../hooks/useContent';
-import { apiUrl } from '../../utils/api';
+import { apiUrl, fetchWithTimeout } from '../../utils/api';
 
 export const Contact: React.FC = () => {
   const { store, addContactSubmission } = useContent();
@@ -42,16 +42,20 @@ export const Contact: React.FC = () => {
     try {
       let deliveredToServer = false;
       try {
-        const response = await fetch(apiUrl('/api/contact'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: name.trim(),
-            email: email.trim(),
-            subject: subject.trim() || 'سوال عمومی',
-            message: message.trim(),
-          }),
-        });
+        const response = await fetchWithTimeout(
+          apiUrl('/api/contact'),
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: name.trim(),
+              email: email.trim(),
+              subject: subject.trim() || 'سوال عمومی',
+              message: message.trim(),
+            }),
+          },
+          5000
+        );
 
         const contentType = response.headers.get('content-type') || '';
         const isJson = contentType.includes('application/json');

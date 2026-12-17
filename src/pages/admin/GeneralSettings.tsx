@@ -8,7 +8,10 @@ import { FormInput } from '../../components/ui/FormInput';
 import { FormSelect } from '../../components/ui/FormSelect';
 import { Toast } from '../../components/ui/Toast';
 import { useContent } from '../../hooks/useContent';
-import { changeAdminPassword } from '../../services/gmailAuth';
+import {
+  changeAdminPassword,
+  isNetworkOrBlockedAuthError,
+} from '../../services/gmailAuth';
 import { GeneralSettings as GeneralSettingsType } from '../../types/content';
 
 export const GeneralSettings: React.FC = () => {
@@ -71,7 +74,11 @@ export const GeneralSettings: React.FC = () => {
       setToast('رمز عبور در Firebase Authentication با موفقیت تغییر کرد.');
     } catch (err) {
       const code = (err as { code?: string })?.code;
-      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+      if (isNetworkOrBlockedAuthError(err)) {
+        setCredError(
+          'ارتباط با سرویس احراز هویت گوگل/فایربیس برقرار نشد (احتمالاً به خاطر محدودیت آی‌پی ایران). با فیلترشکن دوباره امتحان کنید.'
+        );
+      } else if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
         setCredError('رمز عبور فعلی نادرست است.');
       } else if (code === 'auth/weak-password') {
         setCredError('لطفاً رمز عبور قوی‌تری انتخاب کنید (دست‌کم ۶ کاراکتر).');

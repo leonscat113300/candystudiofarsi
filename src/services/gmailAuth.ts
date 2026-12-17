@@ -12,8 +12,58 @@ import {
   User,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { fetchWithTimeout } from '../utils/api';
 
 export const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.readonly'];
+
+function createAuthTimeoutError(): Error {
+  const err = new Error('Auth request timed out');
+  (err as { code?: string }).code = 'auth/network-timeout';
+  return err;
+}
+
+export async function withAuthTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs = 8000
+): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_resolve, reject) => {
+        timer = window.setTimeout(() => reject(createAuthTimeoutError()), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+    }
+  }
+}
+
+export function isNetworkOrBlockedAuthError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code || '';
+  if (
+    code === 'auth/network-request-failed' ||
+    code === 'auth/network-timeout' ||
+    code === 'auth/internal-error'
+  ) {
+    return true;
+  }
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return true;
+  }
+  if (err instanceof TypeError) {
+    return true;
+  }
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  return (
+    msg.includes('network-request-failed') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('timed out')
+  );
+}
 
 const defaultApp =
   getApps().find((a) => a.name === '[DEFAULT]') || initializeApp(firebaseConfig);
@@ -50,13 +100,16 @@ export async function signInAdminWithEmailPassword(
   password: string
 ): Promise<User> {
   const email = resolveAdminEmail(identifier);
-  const result = await signInWithEmailAndPassword(adminAuth, email, password);
+  const result = await withAuthTimeout(
+    signInWithEmailAndPassword(adminAuth, email, password),
+    8000
+  );
   return result.user;
 }
 
 export async function sendAdminPasswordReset(identifier: string): Promise<void> {
   const email = resolveAdminEmail(identifier);
-  await sendPasswordResetEmail(adminAuth, email);
+  await withAuthTimeout(sendPasswordResetEmail(adminAuth, email), 8000);
 }
 
 export async function changeAdminPassword(
@@ -68,12 +121,12 @@ export async function changeAdminPassword(
     throw new Error('No active Firebase password session found.');
   }
   const credential = EmailAuthProvider.credential(user.email, currentPassword);
-  await reauthenticateWithCredential(user, credential);
-  await updatePassword(user, newPassword);
+  await withAuthTimeout(reauthenticateWithCredential(user, credential), 8000);
+  await withAuthTimeout(updatePassword(user, newPassword), 8000);
 }
 
 export async function signOutAdminAuth(): Promise<void> {
-  await adminAuth.signOut();
+  await withAuthTimeout(adminAuth.signOut(), 4000).catch(() => {});
 }
 
 const provider = new GoogleAuthProvider();
@@ -220,9 +273,10 @@ export async function fetchGmailInboxDirect(
     status: 'new' | 'reviewed';
   }>;
 }> {
-  const profileRes = await fetch(
+  const profileRes = await fetchWithTimeout(
     'https://gmail.googleapis.com/gmail/v1/users/me/profile',
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    8000
   );
   if (!profileRes.ok) {
     const err = new Error(
@@ -234,9 +288,10 @@ export async function fetchGmailInboxDirect(
   const profileData = (await profileRes.json()) as { emailAddress?: string };
   const connectedEmail = profileData.emailAddress || '';
 
-  const listRes = await fetch(
+  const listRes = await fetchWithTimeout(
     'https://gmail.googleapis.com/gmail/v1/users/me/messages?q=in:inbox&maxResults=20',
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+    8000
   );
   if (!listRes.ok) {
     throw new Error('Unable to fetch messages from Gmail.');
@@ -261,11 +316,12 @@ export async function fetchGmailInboxDirect(
 
   for (const ref of refs) {
     if (!ref.id || existingExternalIds.has(ref.id)) continue;
-    const detailRes = await fetch(
+    const detailRes = await fetchWithTimeout(
       `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
         ref.id
       )}?format=full`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      8000
     );
     if (!detailRes.ok) continue;
 

@@ -11,10 +11,12 @@ import { useContent } from '../../hooks/useContent';
 import {
   adminAuth,
   formatAdminDisplayName,
+  isNetworkOrBlockedAuthError,
   isPasswordAuthenticatedUser,
   sendAdminPasswordReset,
   signInAdminWithEmailPassword,
   signOutAdminAuth,
+  withAuthTimeout,
 } from '../../services/gmailAuth';
 import { apiUrl } from '../../utils/api';
 
@@ -88,34 +90,44 @@ export const AdminLayout: React.FC = () => {
       unsubscribe = onIdTokenChanged(
         adminAuth,
         async (user) => {
-          window.clearTimeout(authFallbackTimer);
           if (!active) return;
           if (isPasswordAuthenticatedUser(user) && user) {
             try {
-              const token = await user.getIdToken();
+              const token = await withAuthTimeout(user.getIdToken(), 5000);
               if (!active) return;
               setAdminToken(token);
               setAdminUsername(formatAdminDisplayName(user));
               setAuthenticated(true);
-            } catch {
+            } catch (err) {
               if (!active) return;
               setAdminToken('');
               setAdminUsername('');
               setAuthenticated(false);
+              if (isNetworkOrBlockedAuthError(err)) {
+                setAuthError(
+                  'ارتباط با سرورهای احراز هویت گوگل/فایربیس برقرار نشد. اگر با آی‌پی ایران هستی، برای ورود به پنل مدیریت از فیلترشکن (VPN) استفاده کن.'
+                );
+              }
             }
           } else {
             setAdminToken('');
             setAdminUsername('');
             setAuthenticated(false);
           }
+          window.clearTimeout(authFallbackTimer);
           setCheckingSession(false);
         },
-        () => {
+        (err) => {
           window.clearTimeout(authFallbackTimer);
           if (!active) return;
           setAdminToken('');
           setAdminUsername('');
           setAuthenticated(false);
+          if (isNetworkOrBlockedAuthError(err)) {
+            setAuthError(
+              'ارتباط با سرورهای احراز هویت گوگل/فایربیس برقرار نشد. اگر با آی‌پی ایران هستی، برای ورود به پنل مدیریت از فیلترشکن (VPN) استفاده کن.'
+            );
+          }
           setCheckingSession(false);
         }
       );
@@ -155,14 +167,18 @@ export const AdminLayout: React.FC = () => {
     setSigningIn(true);
     try {
       const user = await signInAdminWithEmailPassword(trimmedUser, password);
-      const token = await user.getIdToken();
+      const token = await withAuthTimeout(user.getIdToken(), 6000);
       setAdminToken(token);
       setAdminUsername(formatAdminDisplayName(user));
       setAuthenticated(true);
       setPassword('');
     } catch (err) {
       const code = (err as { code?: string })?.code;
-      if (code === 'auth/operation-not-allowed') {
+      if (isNetworkOrBlockedAuthError(err)) {
+        setAuthError(
+          'اتصال به سرویس احراز هویت گوگل/فایربیس برقرار نشد. سرویس‌های گوگل روی آی‌پی ایران محدود هستند؛ لطفاً فیلترشکن (VPN) را روشن کن و دوباره امتحان کن.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
         setAuthError(
           'ورود با ایمیل/رمز عبور باید تو کنسول فایربیس (Authentication -> Sign-in method -> Email/Password) فعال بشه.'
         );
@@ -196,7 +212,11 @@ export const AdminLayout: React.FC = () => {
       setAuthNotice(`لینک بازیابی رمز عبور به ${trimmedUser} فرستاده شد.`);
     } catch (err) {
       const code = (err as { code?: string })?.code;
-      if (code === 'auth/operation-not-allowed') {
+      if (isNetworkOrBlockedAuthError(err)) {
+        setAuthError(
+          'ارتباط با سرورهای گوگل/فایربیس برقرار نشد. با آی‌پی ایران باید برای بازیابی رمز از فیلترشکن (VPN) استفاده کنی.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
         setAuthError(
           'اول ورود با ایمیل/رمز عبور رو تو کنسول فایربیس فعال کن.'
         );
