@@ -38,8 +38,8 @@ export const TEAM_MEMBERS: TeamMemberProfile[] = [
       'بالانس سختی و تجربه بازیکن',
     ],
     contributedGames: [
-      { slug: 'brain-challenge', name: 'چالش هوش' },
-      { slug: 'color-world', name: 'دنیای رنگ‌ها' },
+      { slug: 'brain-challenge', name: 'مغز قهرمان' },
+      { slug: 'color-world', name: 'استیک من قهرمان' },
     ],
     quote:
       'بهترین بازی موبایلی اونه که توی ۳۰ ثانیه اول یادش بگیری، ولی تا مدت‌ها دلت نخواد ازش دل بکنی.',
@@ -66,8 +66,8 @@ export const TEAM_MEMBERS: TeamMemberProfile[] = [
       'دیباگ، تست و انتشار در استورها',
     ],
     contributedGames: [
-      { slug: 'brain-challenge', name: 'چالش هوش' },
-      { slug: 'color-world', name: 'دنیای رنگ‌ها' },
+      { slug: 'brain-challenge', name: 'مغز قهرمان' },
+      { slug: 'color-world', name: 'استیک من قهرمان' },
     ],
     quote:
       'کد تمیز وقتی دیده می‌شه که بازیکن اصلاً متوجه پیچیدگی پشت صحنه نشه و فقط از بازی روون لذت ببره.',
@@ -94,8 +94,8 @@ export const TEAM_MEMBERS: TeamMemberProfile[] = [
       'خلق هویت بصری و المان‌های گرافیکی',
     ],
     contributedGames: [
-      { slug: 'brain-challenge', name: 'چالش هوش' },
-      { slug: 'color-world', name: 'دنیای رنگ‌ها' },
+      { slug: 'brain-challenge', name: 'مغز قهرمان' },
+      { slug: 'color-world', name: 'استیک من قهرمان' },
     ],
     quote:
       'رنگ درست و یه کاراکتر دوست‌داشتنی می‌تونن همون ثانیه اول حال بازیکن رو عوض کنن.',

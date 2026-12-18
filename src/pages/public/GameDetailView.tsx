@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Image as ImageIcon,
   Smartphone,
   Store,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import { GameIcon } from '../../components/shared/GameIcon';
 import { GooglePlayIcon } from '../../components/shared/GooglePlayIcon';
@@ -59,7 +63,10 @@ function renderRichCopy(content: string): React.ReactNode {
     if (trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
       const text = trimmed.replace(/^#{1,2}\s+/, '');
       return (
-        <h3 key={idx} className="font-display text-xl font-bold text-white">
+        <h3
+          key={idx}
+          className={`font-display text-xl font-bold text-white${idx > 0 ? ' pt-2' : ''}`}
+        >
           {text}
         </h3>
       );
@@ -96,9 +103,37 @@ function renderRichCopy(content: string): React.ReactNode {
 
 export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
   const { store } = useContent();
-  if (!store) return null;
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
-  const game = store.games.find((g) => g.slug === slug);
+  const game = store?.games.find((g) => g.slug === slug);
+  const screenshotsCount = game?.screenshots.length ?? 0;
+
+  useEffect(() => {
+    setLightboxIdx(null);
+  }, [slug]);
+
+  useEffect(() => {
+    if (lightboxIdx === null || screenshotsCount === 0) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIdx(null);
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIdx((prev) =>
+          prev === null ? null : (prev + 1) % screenshotsCount
+        );
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIdx((prev) =>
+          prev === null ? null : (prev - 1 + screenshotsCount) % screenshotsCount
+        );
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxIdx, screenshotsCount]);
+
+  if (!store) return null;
 
   if (!game) {
     return (
@@ -129,6 +164,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
       ? store.pages[slug as PageSlug]
       : undefined;
 
+  const displayName = pageContent?.hero.heading || game.name;
   const overviewHeading =
     pageContent?.sections.overview?.heading || 'داستان بازی چیه؟';
   const highlightsHeading =
@@ -141,7 +177,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
     '@graph': [
       {
         '@type': ['MobileApplication', 'VideoGame'],
-        name: game.name,
+        name: displayName,
         applicationCategory: 'GameApplication',
         operatingSystem: game.platform.join(', ') || 'Android',
         inLanguage: ['fa', 'en'],
@@ -187,7 +223,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
           {
             '@type': 'ListItem',
             position: 3,
-            name: game.name,
+            name: displayName,
             item: `https://candystudio.ir/${game.slug}.html`,
           },
         ],
@@ -199,7 +235,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
     <>
       <SEOHead
         seo={game.seo}
-        fallbackTitle={`${game.name} — ${store.studio.studioName}`}
+        fallbackTitle={`${displayName} — ${store.studio.studioName}`}
         fallbackDescription={game.shortDescription}
         jsonLd={gameJsonLd}
       />
@@ -231,7 +267,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
                 </div>
 
                 <h1 className="font-display text-3xl sm:text-5xl font-bold text-white">
-                  {pageContent?.hero.heading || game.name}
+                  {displayName}
                 </h1>
 
                 <p className="text-sm sm:text-base text-[#cbc3d6] max-w-2xl leading-relaxed">
@@ -400,23 +436,29 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
           </div>
 
           {game.screenshots.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
               {game.screenshots.map((src, idx) => (
-                <div
+                <button
                   key={idx}
-                  className="rounded-2xl overflow-hidden bg-[#151123] border border-[#BDA7FF]/15 aspect-video"
+                  type="button"
+                  onClick={() => setLightboxIdx(idx)}
+                  aria-label={`بزرگ‌نمایی ${displayName} تصویر ${idx + 1}`}
+                  className="group relative rounded-2xl overflow-hidden bg-[#120e1f] border border-[#BDA7FF]/15 hover:border-[#BDA7FF]/45 aspect-[9/19] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BDA7FF]"
                 >
                   <img
                     src={src}
-                    alt={`${game.name} تصویر ${idx + 1}`}
+                    alt={`${displayName} تصویر ${idx + 1}`}
                     loading="lazy"
                     decoding="async"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
                   />
-                </div>
+                  <span className="pointer-events-none absolute bottom-2.5 end-2.5 inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#151123]/80 border border-[#BDA7FF]/30 text-[#e7defa] opacity-0 group-hover:opacity-100 transition-opacity">
+                    <ZoomIn size={15} />
+                  </span>
+                </button>
               ))}
             </div>
           ) : (
@@ -426,12 +468,80 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({ slug }) => {
                 هنوز اسکرین‌شاتی برای این بازی نذاشتیم
               </p>
               <p className="text-xs text-[#948e9f]">
-                می‌تونی عکس‌های محیط بازی {game.name} رو از تو پنل مدیریت اضافه کنی.
+                می‌تونی عکس‌های محیط بازی {displayName} رو از تو پنل مدیریت اضافه کنی.
               </p>
             </div>
           )}
         </div>
       </section>
+
+      {lightboxIdx !== null && game.screenshots[lightboxIdx] ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`نمایش ${displayName} تصویر ${lightboxIdx + 1}`}
+          onClick={() => setLightboxIdx(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-4 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl flex items-center justify-between mb-3 px-1"
+          >
+            <span className="text-xs sm:text-sm text-[#cbc3d6] tabular-nums">
+              تصویر {(lightboxIdx + 1).toLocaleString('fa-IR')} از{' '}
+              {game.screenshots.length.toLocaleString('fa-IR')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setLightboxIdx(null)}
+              aria-label="بستن پیش‌نمایش"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#1d1730] border border-[#BDA7FF]/25 text-white hover:bg-[#2a2244] transition-colors"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex items-center justify-center gap-2 sm:gap-4 max-w-full"
+          >
+            {game.screenshots.length > 1 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIdx(
+                    (lightboxIdx - 1 + game.screenshots.length) %
+                      game.screenshots.length
+                  )
+                }
+                aria-label="تصویر قبلی"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#1d1730]/90 border border-[#BDA7FF]/30 text-white hover:bg-[#2a2244] transition-colors shrink-0"
+              >
+                <ChevronRight size={20} />
+              </button>
+            ) : null}
+
+            <img
+              src={game.screenshots[lightboxIdx]}
+              alt={`${displayName} تصویر ${lightboxIdx + 1}`}
+              className="max-h-[80vh] w-auto max-w-[82vw] sm:max-w-[70vw] rounded-2xl object-contain border border-[#BDA7FF]/25 shadow-2xl bg-[#120e1f]"
+            />
+
+            {game.screenshots.length > 1 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxIdx((lightboxIdx + 1) % game.screenshots.length)
+                }
+                aria-label="تصویر بعدی"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#1d1730]/90 border border-[#BDA7FF]/30 text-white hover:bg-[#2a2244] transition-colors shrink-0"
+              >
+                <ChevronLeft size={20} />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 };

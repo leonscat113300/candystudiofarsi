@@ -30,14 +30,14 @@ export const INITIAL_NAVIGATION: NavigationConfig = {
         links: [
           {
             id: 'f-brain',
-            label: 'چالش هوش',
+            label: 'مغز قهرمان',
             path: '/games/brain-challenge',
             order: 1,
             visible: true,
           },
           {
             id: 'f-color',
-            label: 'دنیای رنگ‌ها',
+            label: 'استیک من قهرمان',
             path: '/games/color-world',
             order: 2,
             visible: true,

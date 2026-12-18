@@ -74,7 +74,7 @@ function resolveAbsoluteUrl(value?: string, fallbackPath?: string): string {
 export const SEOHead: React.FC<SEOHeadProps> = ({
   seo,
   fallbackTitle = 'کندی گیم (CandyGame) — استودیو بازی‌سازی موبایل',
-  fallbackDescription = 'بازی‌های فکری و رنگ‌آمیزی اندروید مثل چالش هوش و دنیای رنگ‌ها رو از استودیو کندی گیم بشناس؛ دانلود رایگان از کافه‌بازار، مایکت و گوگل‌پلی.',
+  fallbackDescription = 'بازی‌های فکری و رنگ‌آمیزی اندروید مثل مغز قهرمان و استیک من قهرمان رو از استودیو کندی گیم بشناس؛ دانلود رایگان از کافه‌بازار، مایکت و گوگل‌پلی.',
   robots = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
   jsonLd,
 }) => {

@@ -22,6 +22,9 @@ import {
 import { ContentRepository } from './ContentRepository';
 
 const LEGACY_STORAGE_KEYS = [
+  'candygame_cms_store_fa_v9',
+  'candygame_cms_store_fa_v8',
+  'candygame_cms_store_fa_v7',
   'candygame_cms_store_fa_v6',
   'candygame_cms_store_fa_v5',
   'candygame_cms_store_fa_v4',
@@ -30,7 +33,7 @@ const LEGACY_STORAGE_KEYS = [
   'candygame_cms_store_fa_v1',
   'candygame_cms_store_v1',
 ];
-const STORAGE_KEY = 'candygame_cms_store_fa_v7';
+const STORAGE_KEY = 'candygame_cms_store_fa_v10';
 
 const ASSET_URL_BY_FILENAME = new Map<string, string>(
   Object.values(STUDIO_ASSETS).flatMap((entry) => [
