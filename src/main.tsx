@@ -10,8 +10,10 @@ const rootEl = document.getElementById('root');
 
 if (rootEl) {
   try {
+    (window as unknown as { __cgBooted?: boolean }).__cgBooted = true;
     createRoot(rootEl).render(<App />);
   } catch {
+    (window as unknown as { __cgBooted?: boolean }).__cgBooted = true;
     rootEl.innerHTML =
       '<div dir="rtl" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#151123;color:#e7defa;font-family:\'Vazirmatn\',system-ui,sans-serif;padding:24px;text-align:center;">' +
       '<p style="font-size:16px;font-weight:600;">یه مشکل موقت موقع باز کردن سایت پیش اومد.</p>' +

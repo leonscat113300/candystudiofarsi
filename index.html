@@ -213,15 +213,72 @@
   <body class="bg-[#151123] text-[#e7defa] antialiased selection:bg-[#7652d6] selection:text-white">
     <div id="root">
       <div id="cg-boot-loader" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#151123;color:#cebdff;font-family:'Vazirmatn',system-ui,sans-serif;font-size:15px;direction:rtl;padding:24px;text-align:center;">
-        <span>کندی گیم — در حال بارگذاری...</span>
-        <button id="cg-boot-retry" type="button" onclick="window.location.reload()" style="display:none;padding:10px 22px;border-radius:9999px;background:#7652D6;color:#fff;border:none;font-size:14px;cursor:pointer;">تلاش دوباره</button>
+        <span id="cg-boot-status">کندی گیم — در حال بارگذاری...</span>
+        <p id="cg-boot-detail" style="display:none;max-width:460px;margin:0;color:#cbc3d6;font-size:13px;line-height:1.8;"></p>
+        <button id="cg-boot-retry" type="button" onclick="(function(){var u=new URL(window.location.href);u.searchParams.set('_r',String(Date.now()));window.location.replace(u.toString());})()" style="display:none;padding:10px 22px;border-radius:9999px;background:#7652D6;color:#fff;border:none;font-size:14px;cursor:pointer;">تلاش دوباره</button>
       </div>
       <script>
-        setTimeout(function () {
-          var loader = document.getElementById('cg-boot-loader');
-          var retry = document.getElementById('cg-boot-retry');
-          if (loader && retry) retry.style.display = 'inline-block';
-        }, 8000);
+        (function () {
+          try {
+            var h = window.location.hostname || '';
+            var p = window.location.pathname || '/';
+            if (h.slice(-10) === '.github.io' && p.length > 1 && p.slice(-1) !== '/' && p.indexOf('.') === -1 && p.split('/').filter(Boolean).length === 1) {
+              window.location.replace(p + '/' + (window.location.search || '') + (window.location.hash || ''));
+              return;
+            }
+          } catch (e) {}
+
+          function showBootIssue(title, detail) {
+            if (window.__cgBooted) return;
+            var status = document.getElementById('cg-boot-status');
+            var detailEl = document.getElementById('cg-boot-detail');
+            var retry = document.getElementById('cg-boot-retry');
+            if (status && title) status.textContent = title;
+            if (detailEl && detail) {
+              detailEl.textContent = detail;
+              detailEl.style.display = 'block';
+            }
+            if (retry) retry.style.display = 'inline-block';
+          }
+
+          window.addEventListener('error', function (ev) {
+            if (window.__cgBooted) return;
+            var target = ev && ev.target;
+            var src = target && (target.src || target.href || '');
+            if (src && src.indexOf('/src/main.tsx') !== -1) {
+              showBootIssue(
+                'سایت از سورس خام باز شده و هنوز بیلد نشده است',
+                'در مخزن GitHub وارد Settings ← Pages شوید و Source را روی GitHub Actions بگذارید تا نسخه ساخته‌شده منتشر شود.'
+              );
+              return;
+            }
+            if (
+              target &&
+              (target.tagName === 'SCRIPT' ||
+                (target.tagName === 'LINK' &&
+                  (target.rel === 'stylesheet' || target.rel === 'modulepreload')))
+            ) {
+              showBootIssue(
+                'بارگذاری فایل‌های سایت با خطا روبه‌رو شد.',
+                'ممکن است کش مرورگر قدیمی باشد یا ارتباط اینترنت قطع شده باشد. دکمه «تلاش دوباره» را بزنید.'
+              );
+            }
+          }, true);
+
+          window.addEventListener('unhandledrejection', function () {
+            if (window.__cgBooted) return;
+            showBootIssue(
+              'اجرای اولیه سایت کامل نشد.',
+              'لطفاً دکمه «تلاش دوباره» را بزنید.'
+            );
+          });
+
+          setTimeout(function () {
+            if (window.__cgBooted) return;
+            var retry = document.getElementById('cg-boot-retry');
+            if (retry) retry.style.display = 'inline-block';
+          }, 8000);
+        })();
       </script>
     </div>
     <noscript>

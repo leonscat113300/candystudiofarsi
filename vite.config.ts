@@ -38,20 +38,46 @@ export default defineConfig(() => {
     <title>کندی گیم</title>
     <script>
       (function () {
-        var repoBases = ['/candyteam', '/candygamefarsi'];
         var path = window.location.pathname || '/';
-        var basePrefix = '';
+        var search = window.location.search || '';
+        var origin = window.location.origin;
+
+        function go(prefix, routePath) {
+          if (routePath.charAt(0) !== '/') routePath = '/' + routePath;
+          window.location.replace(origin + prefix + '/#' + routePath + search);
+        }
+
+        var repoBases = ['/candyteam', '/candygamefarsi'];
         for (var i = 0; i < repoBases.length; i++) {
           var repoBase = repoBases[i];
           if (path === repoBase || path.indexOf(repoBase + '/') === 0) {
-            basePrefix = repoBase;
-            path = path.slice(repoBase.length) || '/';
-            break;
+            go(repoBase, path.slice(repoBase.length) || '/');
+            return;
           }
         }
-        if (path.charAt(0) !== '/') path = '/' + path;
-        var target = path + (window.location.search || '');
-        window.location.replace(window.location.origin + basePrefix + '/#' + target);
+
+        if (window.location.hostname.slice(-10) === '.github.io') {
+          var segs = path.split('/').filter(Boolean);
+          var knownRootRoutes = { games: 1, about: 1, contact: 1, admin: 1 };
+          if (segs.length > 0 && !knownRootRoutes[segs[0].toLowerCase()] && segs[0].indexOf('.') === -1) {
+            var candidate = '/' + segs[0];
+            fetch(origin + candidate + '/index.html', { method: 'HEAD' })
+              .then(function (res) {
+                if (res.ok) {
+                  var rest = '/' + segs.slice(1).join('/');
+                  go(candidate, rest);
+                } else {
+                  go('', path);
+                }
+              })
+              .catch(function () {
+                go('', path);
+              });
+            return;
+          }
+        }
+
+        go('', path);
       })();
     </script>
   </head>
